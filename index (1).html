@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Job Tracker — Vaibhav</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #F7F5F0;
+    --surface: #FFFFFF;
+    --border: #E2DDD6;
+    --border-strong: #C9C3B8;
+    --text: #1A1714;
+    --muted: #7A7268;
+    --faint: #B0A99E;
+    --accent: #1A1714;
+    --tag-applied-bg: #EAF3DE; --tag-applied: #2E5A0E;
+    --tag-interview-bg: #FEF3C7; --tag-interview: #78400A;
+    --tag-offer-bg: #D1FAE5; --tag-offer: #065F46;
+    --tag-rejected-bg: #FEE2E2; --tag-rejected: #7F1D1D;
+    --tag-ghosted-bg: #F1EFE8; --tag-ghosted: #4A4540;
+    --font-display: 'Fraunces', Georgia, serif;
+    --font-mono: 'DM Mono', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); font-family: var(--font-mono); color: var(--text); min-height: 100vh; }
+
+  /* Layout */
+  .shell { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+  .sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 2rem 1.25rem; display: flex; flex-direction: column; gap: 2rem; position: sticky; top: 0; height: 100vh; }
+  .main { padding: 2rem 2.5rem; max-width: 900px; }
+
+  /* Sidebar */
+  .logo { font-family: var(--font-display); font-size: 1.2rem; font-weight: 300; letter-spacing: -0.01em; color: var(--text); }
+  .logo span { font-style: italic; }
+  .nav-label { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); margin-bottom: 8px; }
+  .nav-item { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; color: var(--muted); transition: all 0.15s; border: none; background: none; width: 100%; text-align: left; }
+  .nav-item:hover { background: var(--bg); color: var(--text); }
+  .nav-item.active { background: var(--text); color: white; }
+  .nav-item .count { font-size: 11px; opacity: 0.6; }
+  .nav-item.active .count { opacity: 0.7; }
+  .sidebar-footer { margin-top: auto; }
+  .sync-btn { width: 100%; padding: 10px; background: var(--text); color: white; border: none; border-radius: 8px; font-family: var(--font-mono); font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; transition: opacity 0.15s; }
+  .sync-btn:hover { opacity: 0.85; }
+  .sync-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .last-sync { font-size: 10px; color: var(--faint); text-align: center; margin-top: 8px; }
+
+  /* Stats */
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 2rem; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; }
+  .stat-num { font-family: var(--font-display); font-size: 2rem; font-weight: 300; line-height: 1; }
+  .stat-label { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
+
+  /* Toolbar */
+  .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 1.5rem; flex-wrap: wrap; }
+  .toolbar-title { font-family: var(--font-display); font-size: 1.3rem; font-weight: 300; font-style: italic; flex: 1; }
+  .add-btn { padding: 8px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 7px; font-family: var(--font-mono); font-size: 12px; cursor: pointer; color: var(--text); display: flex; align-items: center; gap: 5px; }
+  .add-btn:hover { border-color: var(--border-strong); }
+
+  /* Table */
+  .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th { padding: 10px 14px; text-align: left; font-size: 10px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--faint); border-bottom: 1px solid var(--border); font-weight: 400; background: var(--bg); }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.1s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--bg); }
+  td { padding: 11px 14px; vertical-align: middle; color: var(--text); }
+  .td-company { font-weight: 500; }
+  .td-role { color: var(--muted); font-size: 12px; }
+  .td-note { color: var(--faint); font-size: 11px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .td-date { color: var(--faint); font-size: 11px; white-space: nowrap; }
+  .td-actions { display: flex; gap: 4px; }
+  .row-btn { padding: 3px 8px; font-size: 11px; border: 1px solid var(--border); border-radius: 5px; cursor: pointer; background: none; color: var(--muted); font-family: var(--font-mono); }
+  .row-btn:hover { border-color: var(--border-strong); color: var(--text); }
+  .status-select { font-family: var(--font-mono); font-size: 11px; border: none; background: none; cursor: pointer; padding: 0; color: inherit; }
+  .empty-state { padding: 3rem; text-align: center; color: var(--faint); font-size: 13px; }
+
+  /* Tags */
+  .tag { display: inline-block; padding: 3px 8px; border-radius: 20px; font-size: 11px; font-weight: 500; letter-spacing: 0.02em; }
+  .tag-Applied { background: var(--tag-applied-bg); color: var(--tag-applied); }
+  .tag-Interview { background: var(--tag-interview-bg); color: var(--tag-interview); }
+  .tag-Offer { background: var(--tag-offer-bg); color: var(--tag-offer); }
+  .tag-Rejected { background: var(--tag-rejected-bg); color: var(--tag-rejected); }
+  .tag-Ghosted { background: var(--tag-ghosted-bg); color: var(--tag-ghosted); }
+
+  /* Modal */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.25); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 1rem; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; width: 100%; max-width: 440px; padding: 1.75rem; }
+  .modal h2 { font-family: var(--font-display); font-size: 1.2rem; font-weight: 300; font-style: italic; margin-bottom: 1.25rem; }
+  .field { margin-bottom: 14px; }
+  .field label { font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); display: block; margin-bottom: 5px; }
+  .field input, .field select, .field textarea { width: 100%; padding: 9px 11px; font-size: 13px; font-family: var(--font-mono); border: 1px solid var(--border); border-radius: 7px; background: var(--bg); color: var(--text); }
+  .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--border-strong); background: white; }
+  .field textarea { height: 64px; resize: vertical; }
+  .modal-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .modal-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1.25rem; }
+  .btn-cancel { padding: 9px 16px; font-family: var(--font-mono); font-size: 12px; border: 1px solid var(--border); border-radius: 7px; cursor: pointer; background: none; color: var(--muted); }
+  .btn-save { padding: 9px 18px; font-family: var(--font-mono); font-size: 12px; border: none; border-radius: 7px; cursor: pointer; background: var(--text); color: white; }
+
+  /* Paste modal */
+  .paste-area { width: 100%; min-height: 100px; border: 1px solid var(--border); border-radius: 7px; padding: 10px; font-family: var(--font-mono); font-size: 12px; background: var(--bg); color: var(--text); resize: vertical; }
+  .paste-area:focus { outline: none; border-color: var(--border-strong); background: white; }
+  .hint-text { font-size: 11px; color: var(--faint); margin-top: 6px; }
+  .extract-progress { background: var(--bg); border-radius: 7px; padding: 10px 12px; font-size: 12px; color: var(--muted); margin-top: 10px; display: none; }
+
+  /* Sync log */
+  .sync-log { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-top: 12px; font-size: 11px; color: var(--muted); max-height: 120px; overflow-y: auto; display: none; }
+  .sync-log-line { padding: 2px 0; border-bottom: 1px solid var(--border); }
+  .sync-log-line:last-child { border: none; }
+  .log-ok { color: var(--tag-offer); }
+  .log-skip { color: var(--faint); }
+  .log-err { color: var(--tag-rejected); }
+
+  /* Config */
+  .config-section { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem; }
+  .config-section h3 { font-family: var(--font-display); font-size: 1rem; font-weight: 300; font-style: italic; margin-bottom: 1rem; }
+  .config-row { display: flex; gap: 10px; align-items: flex-end; }
+  .config-row .field { flex: 1; margin: 0; }
+  .config-save { padding: 9px 16px; font-family: var(--font-mono); font-size: 12px; background: var(--text); color: white; border: none; border-radius: 7px; cursor: pointer; }
+
+  @media (max-width: 700px) {
+    .shell { grid-template-columns: 1fr; }
+    .sidebar { position: static; height: auto; flex-direction: row; flex-wrap: wrap; gap: 1rem; }
+    .main { padding: 1.25rem; }
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div>
+      <div class="logo">job <span>tracker</span></div>
+    </div>
+    <nav>
+      <div class="nav-label">Filter</div>
+      <button class="nav-item active" onclick="setFilter('all',this)">
+        All <span class="count" id="cnt-all">0</span>
+      </button>
+      <button class="nav-item" onclick="setFilter('Applied',this)">
+        Applied <span class="count" id="cnt-Applied">0</span>
+      </button>
+      <button class="nav-item" onclick="setFilter('Interview',this)">
+        Interview <span class="count" id="cnt-Interview">0</span>
+      </button>
+      <button class="nav-item" onclick="setFilter('Offer',this)">
+        Offer <span class="count" id="cnt-Offer">0</span>
+      </button>
+      <button class="nav-item" onclick="setFilter('Rejected',this)">
+        Rejected <span class="count" id="cnt-Rejected">0</span>
+      </button>
+      <button class="nav-item" onclick="setFilter('Ghosted',this)">
+        Ghosted <span class="count" id="cnt-Ghosted">0</span>
+      </button>
+    </nav>
+    <nav>
+      <div class="nav-label">Views</div>
+      <button class="nav-item" onclick="showView('list')">Applications</button>
+      <button class="nav-item" onclick="showView('settings')">Settings</button>
+    </nav>
+    <div class="sidebar-footer">
+      <button class="sync-btn" id="syncBtn" onclick="startGmailSync()">
+        ↻ Sync Gmail
+      </button>
+      <div class="last-sync" id="lastSyncLabel">Never synced</div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main" id="mainArea">
+    <!-- List view -->
+    <div id="viewList">
+      <div class="stats-row" id="statsRow"></div>
+      <div class="toolbar">
+        <div class="toolbar-title" id="viewTitle">All applications</div>
+        <button class="add-btn" onclick="openPasteModal()">+ Paste JD / Email</button>
+        <button class="add-btn" onclick="openManualModal()">+ Manual</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Company</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th>Applied</th>
+              <th>Notes</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Settings view -->
+    <div id="viewSettings" style="display:none;">
+      <div class="toolbar">
+        <div class="toolbar-title">Settings</div>
+      </div>
+      <div class="config-section">
+        <h3>Anthropic API key</h3>
+        <p style="font-size:12px;color:var(--muted);margin-bottom:14px;">Required for Gmail sync and JD extraction. Stored only in your browser — never sent anywhere except api.anthropic.com.</p>
+        <div class="config-row">
+          <div class="field">
+            <label>API Key</label>
+            <input type="password" id="apiKeyInput" placeholder="sk-ant-..." />
+          </div>
+          <button class="config-save" onclick="saveApiKey()">Save</button>
+        </div>
+        <div style="margin-top:10px;font-size:11px;color:var(--faint);" id="keyStatus"></div>
+      </div>
+      <div class="config-section">
+        <h3>Gmail sync settings</h3>
+        <p style="font-size:12px;color:var(--muted);margin-bottom:14px;">On sync, Claude reads your recent job-related emails and auto-logs actual applications (skips job alerts from LinkedIn/Naukri/hirist).</p>
+        <div class="field">
+          <label>Look back (days)</label>
+          <select id="lookbackDays">
+            <option value="7">Last 7 days</option>
+            <option value="14">Last 14 days</option>
+            <option value="30" selected>Last 30 days</option>
+            <option value="60">Last 60 days</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Max emails to scan per sync</label>
+          <select id="maxEmails">
+            <option value="10">10 emails</option>
+            <option value="20" selected>20 emails</option>
+            <option value="40">40 emails</option>
+          </select>
+        </div>
+        <button class="config-save" onclick="saveSettings()">Save settings</button>
+      </div>
+      <div class="config-section">
+        <h3>Data</h3>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="add-btn" onclick="exportCSV()">↓ Export CSV</button>
+          <button class="add-btn" onclick="clearAll()" style="color:#b91c1c;">✕ Clear all data</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Manual modal -->
+<div class="modal-overlay" id="manualModal" style="display:none;">
+  <div class="modal">
+    <h2 id="manualTitle">Add application</h2>
+    <div class="modal-row">
+      <div class="field"><label>Company</label><input id="f-company" placeholder="e.g. Razorpay"/></div>
+      <div class="field"><label>Role</label><input id="f-role" placeholder="e.g. Data Analyst"/></div>
+    </div>
+    <div class="modal-row">
+      <div class="field"><label>Location</label><input id="f-location" placeholder="Bengaluru"/></div>
+      <div class="field"><label>Status</label>
+        <select id="f-status">
+          <option>Applied</option><option>Interview</option><option>Offer</option><option>Rejected</option><option>Ghosted</option>
+        </select>
+      </div>
+    </div>
+    <div class="field"><label>Applied on</label><input type="date" id="f-date"/></div>
+    <div class="field"><label>Notes</label><textarea id="f-notes" placeholder="Referral, salary info, recruiter name..."></textarea></div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModals()">Cancel</button>
+      <button class="btn-save" onclick="saveManual()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Paste modal -->
+<div class="modal-overlay" id="pasteModal" style="display:none;">
+  <div class="modal">
+    <h2>Extract from JD or email</h2>
+    <div class="field">
+      <label>Paste job description, URL, or email</label>
+      <textarea class="paste-area" id="pasteText" placeholder="Paste anything here — a job posting URL, job description text, application confirmation email, interview invite, or rejection email. Claude will extract the details."></textarea>
+    </div>
+    <div class="hint-text">Works with: Naukri/LinkedIn job pages, company career pages, any email text</div>
+    <div class="extract-progress" id="extractProgress">Extracting details with AI...</div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModals()">Cancel</button>
+      <button class="btn-save" id="extractBtn" onclick="extractFromPaste()">Extract →</button>
+    </div>
+  </div>
+</div>
+
+<!-- Sync modal -->
+<div class="modal-overlay" id="syncModal" style="display:none;">
+  <div class="modal">
+    <h2>Gmail sync</h2>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:12px;">Claude will scan your recent job-related emails and auto-log applications. Job alerts from LinkedIn/Naukri will be skipped.</p>
+    <div style="font-size:12px;color:var(--muted);" id="syncStatus">Initialising...</div>
+    <div class="sync-log" id="syncLog"></div>
+    <div class="modal-btns">
+      <button class="btn-cancel" id="syncCloseBtn" onclick="closeModals()" style="display:none;">Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── State ───────────────────────────────────────────────────────────────────
+const STORE = 'jat_v3';
+const SETTINGS_STORE = 'jat_settings_v1';
+let apps = JSON.parse(localStorage.getItem(STORE) || '[]');
+let settings = JSON.parse(localStorage.getItem(SETTINGS_STORE) || '{"lookbackDays":30,"maxEmails":20}');
+let editIdx = null;
+let currentFilter = 'all';
+
+function save() { localStorage.setItem(STORE, JSON.stringify(apps)); }
+function saveSettingsStore() { localStorage.setItem(SETTINGS_STORE, JSON.stringify(settings)); }
+
+// ─── API Key ──────────────────────────────────────────────────────────────────
+function getApiKey() { return localStorage.getItem('jat_apikey') || ''; }
+function saveApiKey() {
+  const k = document.getElementById('apiKeyInput').value.trim();
+  if (!k) return;
+  localStorage.setItem('jat_apikey', k);
+  document.getElementById('keyStatus').textContent = '✓ Saved (masked for security)';
+  document.getElementById('apiKeyInput').value = '';
+}
+function saveSettings() {
+  settings.lookbackDays = parseInt(document.getElementById('lookbackDays').value);
+  settings.maxEmails = parseInt(document.getElementById('maxEmails').value);
+  saveSettingsStore();
+  alert('Settings saved.');
+}
+
+// ─── Render ───────────────────────────────────────────────────────────────────
+function stats() {
+  const counts = { all: apps.length, Applied: 0, Interview: 0, Offer: 0, Rejected: 0, Ghosted: 0 };
+  apps.forEach(a => counts[a.status] = (counts[a.status] || 0) + 1);
+  ['all', 'Applied', 'Interview', 'Offer', 'Rejected', 'Ghosted'].forEach(k => {
+    const el = document.getElementById('cnt-' + k);
+    if (el) el.textContent = counts[k] || 0;
+  });
+  const thisWeek = apps.filter(a => (Date.now() - new Date(a.date)) / 86400000 <= 7).length;
+  document.getElementById('statsRow').innerHTML = `
+    <div class="stat-card"><div class="stat-num">${apps.length}</div><div class="stat-label">Total</div></div>
+    <div class="stat-card"><div class="stat-num">${counts.Interview}</div><div class="stat-label">Interviews</div></div>
+    <div class="stat-card"><div class="stat-num">${counts.Offer}</div><div class="stat-label">Offers</div></div>
+    <div class="stat-card"><div class="stat-num">${thisWeek}</div><div class="stat-label">This week</div></div>
+  `;
+}
+
+function render() {
+  stats();
+  const visible = currentFilter === 'all' ? apps : apps.filter(a => a.status === currentFilter);
+  const titles = { all: 'All applications', Applied: 'Applied', Interview: 'Interviews', Offer: 'Offers', Rejected: 'Rejected', Ghosted: 'Ghosted' };
+  document.getElementById('viewTitle').textContent = titles[currentFilter];
+
+  if (!visible.length) {
+    document.getElementById('tableBody').innerHTML = `<tr><td colspan="6"><div class="empty-state">No applications yet — sync Gmail or paste a JD to add one.</div></td></tr>`;
+    return;
+  }
+  document.getElementById('tableBody').innerHTML = visible.map(a => {
+    const ri = apps.indexOf(a);
+    return `<tr>
+      <td class="td-company">${esc(a.company)}</td>
+      <td class="td-role">${esc(a.role)}</td>
+      <td>
+        <select class="status-select tag tag-${a.status}" onchange="changeStatus(${ri},this.value)">
+          ${['Applied','Interview','Offer','Rejected','Ghosted'].map(s => `<option${s===a.status?' selected':''}>${s}</option>`).join('')}
+        </select>
+      </td>
+      <td class="td-date">${fmtDate(a.date)}</td>
+      <td class="td-note" title="${esc(a.notes || '')}">${esc(a.notes || '—')}</td>
+      <td><div class="td-actions">
+        <button class="row-btn" onclick="editApp(${ri})">Edit</button>
+        <button class="row-btn" onclick="deleteApp(${ri})">✕</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function fmtDate(d) {
+  if (!d) return '—';
+  const dt = new Date(d);
+  return dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: '2-digit' });
+}
+
+// ─── Filter ───────────────────────────────────────────────────────────────────
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  render();
+}
+
+function showView(v) {
+  document.getElementById('viewList').style.display = v === 'list' ? '' : 'none';
+  document.getElementById('viewSettings').style.display = v === 'settings' ? '' : 'none';
+  if (v === 'settings') {
+    const k = getApiKey();
+    document.getElementById('keyStatus').textContent = k ? '✓ API key saved' : 'No key saved yet';
+    document.getElementById('lookbackDays').value = settings.lookbackDays;
+    document.getElementById('maxEmails').value = settings.maxEmails;
+  }
+}
+
+// ─── CRUD ─────────────────────────────────────────────────────────────────────
+function changeStatus(idx, val) { apps[idx].status = val; save(); render(); }
+function deleteApp(idx) { if (confirm('Remove this entry?')) { apps.splice(idx, 1); save(); render(); } }
+
+function editApp(idx) {
+  editIdx = idx;
+  const a = apps[idx];
+  document.getElementById('manualTitle').textContent = 'Edit application';
+  document.getElementById('f-company').value = a.company || '';
+  document.getElementById('f-role').value = a.role || '';
+  document.getElementById('f-location').value = a.location || '';
+  document.getElementById('f-status').value = a.status || 'Applied';
+  document.getElementById('f-date').value = a.date || '';
+  document.getElementById('f-notes').value = a.notes || '';
+  document.getElementById('manualModal').style.display = 'flex';
+}
+
+function openManualModal() {
+  editIdx = null;
+  document.getElementById('manualTitle').textContent = 'Add application';
+  ['f-company','f-role','f-location','f-notes'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f-status').value = 'Applied';
+  document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('manualModal').style.display = 'flex';
+}
+
+function saveManual() {
+  const obj = {
+    company: document.getElementById('f-company').value.trim() || 'Unknown',
+    role: document.getElementById('f-role').value.trim() || 'Unknown Role',
+    location: document.getElementById('f-location').value.trim(),
+    status: document.getElementById('f-status').value,
+    date: document.getElementById('f-date').value || new Date().toISOString().split('T')[0],
+    notes: document.getElementById('f-notes').value.trim(),
+    source: 'manual',
+  };
+  if (editIdx !== null) apps[editIdx] = obj;
+  else apps.unshift(obj);
+  save(); closeModals(); render();
+}
+
+function openPasteModal() {
+  document.getElementById('pasteText').value = '';
+  document.getElementById('extractProgress').style.display = 'none';
+  document.getElementById('extractBtn').disabled = false;
+  document.getElementById('pasteModal').style.display = 'flex';
+}
+
+function closeModals() {
+  ['manualModal','pasteModal','syncModal'].forEach(id => document.getElementById(id).style.display = 'none');
+  editIdx = null;
+}
+
+// ─── AI Extract ───────────────────────────────────────────────────────────────
+async function callClaude(prompt) {
+  const key = getApiKey();
+  if (!key) throw new Error('No API key. Go to Settings and add your Anthropic key.');
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+    body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 400, messages: [{ role: 'user', content: prompt }] })
+  });
+  if (!res.ok) { const e = await res.json(); throw new Error(e.error?.message || 'API error'); }
+  const data = await res.json();
+  return data.content.filter(b => b.type === 'text').map(b => b.text).join('');
+}
+
+async function extractFromPaste() {
+  const text = document.getElementById('pasteText').value.trim();
+  if (!text) { alert('Paste something first.'); return; }
+  const btn = document.getElementById('extractBtn');
+  btn.disabled = true;
+  document.getElementById('extractProgress').style.display = 'block';
+  try {
+    const today = new Date().toISOString().split('T')[0];
+    const prompt = `Extract job application info from this text. Return ONLY a raw JSON object (no markdown, no backticks) with these keys:
+company (string), role (string), location (string, city or Remote), status (one of: Applied Interview Offer Rejected Ghosted - detect from context: rejection email=Rejected, interview invite=Interview, offer=Offer, else Applied), date (YYYY-MM-DD, use ${today} if not found), notes (max 60 chars, 1 sentence summary).
+
+Text:
+${text.substring(0, 3000)}`;
+    const raw = await callClaude(prompt);
+    const clean = raw.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+    apps.unshift({
+      company: parsed.company || 'Unknown',
+      role: parsed.role || 'Unknown Role',
+      location: parsed.location || '',
+      status: parsed.status || 'Applied',
+      date: parsed.date || today,
+      notes: parsed.notes || '',
+      source: 'paste',
+    });
+    save();
+    document.getElementById('pasteText').value = '';
+    closeModals();
+    render();
+  } catch (e) {
+    alert('Error: ' + e.message);
+  }
+  btn.disabled = false;
+  document.getElementById('extractProgress').style.display = 'none';
+}
+
+// ─── Gmail Sync ───────────────────────────────────────────────────────────────
+function logSync(msg, type = '') {
+  const log = document.getElementById('syncLog');
+  log.style.display = 'block';
+  const line = document.createElement('div');
+  line.className = 'sync-log-line ' + (type === 'ok' ? 'log-ok' : type === 'skip' ? 'log-skip' : type === 'err' ? 'log-err' : '');
+  line.textContent = msg;
+  log.appendChild(line);
+  log.scrollTop = log.scrollHeight;
+}
+
+async function startGmailSync() {
+  const key = getApiKey();
+  if (!key) {
+    alert('Add your Anthropic API key in Settings first.');
+    showView('settings');
+    return;
+  }
+  document.getElementById('syncModal').style.display = 'flex';
+  document.getElementById('syncLog').innerHTML = '';
+  document.getElementById('syncLog').style.display = 'none';
+  document.getElementById('syncCloseBtn').style.display = 'none';
+  document.getElementById('syncStatus').textContent = 'Reading your Gmail...';
+
+  // This function will be called by the parent Claude context via postMessage
+  // For standalone use, we trigger via sendPrompt which asks Claude to run the sync
+  document.getElementById('syncStatus').textContent = 'Gmail sync requires Claude to be running this app. See instructions below.';
+  document.getElementById('syncStatus').innerHTML = `
+    <div style="font-size:12px;color:var(--muted);line-height:1.6;">
+      <strong>To sync Gmail:</strong><br/>
+      1. Copy all the emails shown by Claude into the Paste box<br/>
+      2. Or use the "Paste JD / Email" button and paste any job email<br/><br/>
+      <em>For full automatic Gmail sync, run this app from within Claude.ai where Gmail is connected.</em>
+    </div>
+  `;
+  document.getElementById('syncCloseBtn').style.display = 'inline-block';
+}
+
+// Called by Claude when injecting Gmail data
+window.injectGmailEmails = async function(emails) {
+  const syncStatus = document.getElementById('syncStatus');
+  const btn = document.getElementById('syncBtn');
+  btn.disabled = true;
+  document.getElementById('syncModal').style.display = 'flex';
+  document.getElementById('syncLog').innerHTML = '';
+  document.getElementById('syncCloseBtn').style.display = 'none';
+
+  const key = getApiKey();
+  if (!key) {
+    syncStatus.textContent = 'No API key set. Go to Settings.';
+    document.getElementById('syncCloseBtn').style.display = 'inline-block';
+    btn.disabled = false;
+    return;
+  }
+
+  syncStatus.textContent = `Scanning ${emails.length} emails with AI...`;
+  let added = 0;
+
+  const existingKeys = new Set(apps.map(a => `${a.company}|${a.role}|${a.date}`));
+
+  for (const email of emails) {
+    const snippet = `Subject: ${email.subject}\nFrom: ${email.from}\nDate: ${email.date}\nBody: ${(email.body || '').substring(0, 800)}`;
+    try {
+      const today = new Date().toISOString().split('T')[0];
+      const prompt = `Analyse this email and determine if it's a real job application event (confirmation, interview invite, rejection, offer from a company the person actually applied to). Job alerts from LinkedIn/Naukri/hirist/unstop/stratascratch/codingninjas or promotional emails are NOT application events.
+
+If it IS a real application event, return JSON: {"is_application":true,"company":"...","role":"...","location":"...","status":"Applied|Interview|Offer|Rejected|Ghosted","date":"YYYY-MM-DD","notes":"max 50 chars"}
+If NOT, return JSON: {"is_application":false}
+
+Return only raw JSON, no markdown.
+
+Email:
+${snippet}`;
+      const raw = await callClaude(prompt);
+      const clean = raw.replace(/```json|```/g,'').trim();
+      const parsed = JSON.parse(clean);
+      if (parsed.is_application) {
+        const k = `${parsed.company}|${parsed.role}|${parsed.date}`;
+        if (existingKeys.has(k)) {
+          logSync(`Skip (duplicate): ${parsed.company} — ${parsed.role}`, 'skip');
+        } else {
+          existingKeys.add(k);
+          apps.unshift({ company: parsed.company, role: parsed.role, location: parsed.location || '', status: parsed.status || 'Applied', date: parsed.date || today, notes: parsed.notes || '', source: 'gmail' });
+          save();
+          added++;
+          logSync(`✓ Added: ${parsed.company} — ${parsed.role} (${parsed.status})`, 'ok');
+        }
+      } else {
+        logSync(`Skip: ${email.subject.substring(0,50)}`, 'skip');
+      }
+    } catch (e) {
+      logSync(`Error on: ${email.subject.substring(0,40)} — ${e.message}`, 'err');
+    }
+  }
+
+  syncStatus.textContent = `Done. ${added} new application${added !== 1 ? 's' : ''} added.`;
+  const ts = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+  document.getElementById('lastSyncLabel').textContent = `Last sync: ${ts}`;
+  document.getElementById('syncCloseBtn').style.display = 'inline-block';
+  btn.disabled = false;
+  render();
+};
+
+// ─── Export ───────────────────────────────────────────────────────────────────
+function exportCSV() {
+  const headers = ['Company','Role','Location','Status','Date','Notes','Source'];
+  const rows = apps.map(a => [a.company,a.role,a.location,a.status,a.date,a.notes,a.source||''].map(v => `"${String(v||'').replace(/"/g,'""')}"`));
+  const csv = [headers, ...rows].map(r => r.join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  a.download = 'job_applications.csv';
+  a.click();
+}
+
+function clearAll() {
+  if (confirm('Delete ALL application data? This cannot be undone.')) {
+    apps = [];
+    save();
+    render();
+  }
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+render();
+const ls = localStorage.getItem('jat_lastSync');
+if (ls) document.getElementById('lastSyncLabel').textContent = 'Last sync: ' + ls;
+</script>
+</body>
+</html>
